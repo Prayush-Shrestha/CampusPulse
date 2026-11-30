@@ -1,31 +1,50 @@
 # CampusPulse — Campus Event & Club Management System
 
-A modern Next.js dashboard concept for managing university events, student clubs, registrations, attendance, announcements and reports.
+CampusPulse is split into two independently runnable applications:
 
+```text
+campuspulse/
+├── frontend/   Next.js 15 + React 19 dashboard
+├── backend/    Express 5 + TypeScript + Prisma REST API
+├── scripts/    Local PostgreSQL lifecycle helper
+└── .local/     Portable PostgreSQL install and data (not committed)
+```
 
-## Technology stack
-- Next.js 15 App Router
-- React 19
-- TypeScript
-- Tailwind CSS 4 (base setup)
-- Lucide React icons
+## Frontend
 
-## Getting started
-1. Install Node.js 20 or newer.
-2. Extract this ZIP and open the folder in VS Code.
-3. Run `npm install`.
-4. Run `npm run dev`.
-5. Visit http://localhost:3000.
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
-## Pages
-- `/` Overview dashboard
-- `/events` Event management
-- `/clubs` Club management
-- `/registrations` Registration management
-- `/attendance` Attendance tracking
-- `/announcements` Campus announcements
-- `/reports` Reports and analytics
-- `/settings` Workspace settings
+The frontend runs at `http://localhost:3000`.
+
+See `frontend/README.md` for the existing UI overview.
+
+## Backend
+
+```bash
+cd backend
+npm install
+copy .env.example .env
+npm run db:start
+npm run db:check
+npm run db:seed
+npm run dev
+```
+
+The API runs at `http://localhost:5000`.
+
+CampusPulse uses a native, portable PostgreSQL 17.12 instance on
+`localhost:5434`. Start and stop it from `backend/` with `npm run db:start`,
+`npm run db:stop`, `npm run db:restart`, and `npm run db:status`.
+
+See `backend/README.md` for environment variables, the data model, demo
+accounts, database details, commands, and the current phase status.
 
 ## Current status
-This is an initial UI scaffold with dashboard styling, sidebar navigation, responsive layout, demo records, and module pages. It does not yet include database persistence, authentication, live event CRUD, or production-ready permissions. Those can be added as the next development phase.
+
+- Frontend: existing UI scaffold, preserved and moved into `frontend/`.
+- Backend: Phase 4 complete — Express app, security middleware, environment validation, native PostgreSQL 17.12, Prisma 7 models and migration, verified database connections, and idempotent seed data.
+- Phase 5 adds JWT authentication, bcrypt password flows, RBAC, and auth endpoints. Business APIs and frontend integration follow in later phases.

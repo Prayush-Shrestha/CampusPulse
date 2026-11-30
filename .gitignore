@@ -1,6 +1,31 @@
-node_modules
-.next
-out
+# Dependencies
+node_modules/
+
+# Builds and caches
+.next/
+out/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Environment files
 .env
-.env.local
+.env.*
+!.env.example
+
+# Logs
 *.log
+
+# Local uploads (keep the directory placeholder)
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Generated Prisma client
+backend/src/generated/
+
+# Local portable PostgreSQL installation and data
+.local/
+
+# OS files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,359 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  CLUB_ADMIN
+  STUDENT
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum ClubCategory {
+  TECHNOLOGY
+  ARTS
+  SPORTS
+  ACADEMIC
+  ENTREPRENEURSHIP
+  CULTURAL
+  SERVICE
+  MEDIA
+  SOCIAL
+  OTHER
+}
+
+enum ClubStatus {
+  PENDING
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+enum ClubMemberRole {
+  PRESIDENT
+  VICE_PRESIDENT
+  SECRETARY
+  TREASURER
+  OFFICER
+  MEMBER
+}
+
+enum MembershipStatus {
+  PENDING
+  ACTIVE
+  REJECTED
+  LEFT
+}
+
+enum EventCategory {
+  WORKSHOP
+  SPORTS
+  CAREER
+  CULTURAL
+  ACADEMIC
+  SOCIAL
+  SERVICE
+  TECHNOLOGY
+  OTHER
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+enum RegistrationStatus {
+  PENDING
+  CONFIRMED
+  WAITLISTED
+  CANCELLED
+  REJECTED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+enum AnnouncementAudience {
+  ALL
+  STUDENTS
+  CLUB_ADMINS
+  ADMINS
+}
+
+enum AnnouncementPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum AnnouncementStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+// ---------------------------------------------------------------------------
+// Identity and access
+// ---------------------------------------------------------------------------
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  email        String     @unique @db.VarChar(255)
+  passwordHash String     @db.VarChar(255)
+  firstName    String     @db.VarChar(100)
+  lastName     String     @db.VarChar(100)
+  role         Role       @default(STUDENT)
+  status       UserStatus @default(ACTIVE)
+  studentId    String?    @unique @db.VarChar(50)
+  department   String?    @db.VarChar(120)
+  yearLevel    Int?
+  phone        String?    @db.VarChar(30)
+  avatarUrl    String?    @db.VarChar(500)
+  bio          String?    @db.Text
+  lastLoginAt  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  refreshTokens    RefreshToken[]
+  adminOfClubs     Club[]              @relation("ClubAdmin")
+  createdClubs     Club[]              @relation("ClubCreator")
+  memberships      ClubMembership[]
+  createdEvents    Event[]             @relation("EventCreator")
+  registrations    EventRegistration[]
+  attendance       Attendance[]        @relation("AttendanceUser")
+  markedAttendance Attendance[]        @relation("AttendanceMarker")
+  announcements    Announcement[]      @relation("AnnouncementAuthor")
+  auditLogs        AuditLog[]
+  settingsUpdated  SystemSetting[]     @relation("SettingUpdatedBy")
+
+  @@index([role])
+  @@index([status])
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  tokenHash String    @unique @db.VarChar(64)
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  revokedAt DateTime?
+  userAgent String?   @db.VarChar(500)
+  ipAddress String?   @db.VarChar(64)
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+// ---------------------------------------------------------------------------
+// Clubs and membership
+// ---------------------------------------------------------------------------
+
+model Club {
+  id              String           @id @default(uuid()) @db.Uuid
+  name            String           @unique @db.VarChar(120)
+  slug            String           @unique @db.VarChar(140)
+  description     String           @db.Text
+  category        ClubCategory
+  status          ClubStatus       @default(PENDING)
+  logoUrl         String?          @db.VarChar(500)
+  coverImageUrl   String?          @db.VarChar(500)
+  email           String?          @db.VarChar(255)
+  meetingSchedule String?          @db.VarChar(200)
+  meetingLocation String?          @db.VarChar(200)
+  foundedAt       DateTime?
+  adminId         String?          @db.Uuid
+  createdById     String           @db.Uuid
+  admin           User?            @relation("ClubAdmin", fields: [adminId], references: [id], onDelete: SetNull)
+  createdBy       User             @relation("ClubCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  memberships     ClubMembership[]
+  events          Event[]
+  announcements   Announcement[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@index([status])
+  @@index([category])
+  @@index([adminId])
+  @@map("clubs")
+}
+
+model ClubMembership {
+  id        String           @id @default(uuid()) @db.Uuid
+  clubId    String           @db.Uuid
+  userId    String           @db.Uuid
+  role      ClubMemberRole   @default(MEMBER)
+  status    MembershipStatus @default(PENDING)
+  joinedAt  DateTime?
+  club      Club             @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@unique([clubId, userId])
+  @@index([userId, status])
+  @@index([clubId, status])
+  @@map("club_memberships")
+}
+
+// ---------------------------------------------------------------------------
+// Events, registration and attendance
+// ---------------------------------------------------------------------------
+
+model Event {
+  id                   String              @id @default(uuid()) @db.Uuid
+  title                String              @db.VarChar(200)
+  slug                 String              @unique @db.VarChar(220)
+  description          String              @db.Text
+  category             EventCategory
+  status               EventStatus         @default(DRAFT)
+  startAt              DateTime
+  endAt                DateTime
+  registrationDeadline DateTime?
+  location             String              @db.VarChar(200)
+  isOnline             Boolean             @default(false)
+  meetingUrl           String?             @db.VarChar(500)
+  capacity             Int?
+  bannerUrl            String?             @db.VarChar(500)
+  requiresRegistration Boolean             @default(true)
+  publishedAt          DateTime?
+  clubId               String?             @db.Uuid
+  createdById          String              @db.Uuid
+  club                 Club?               @relation(fields: [clubId], references: [id], onDelete: SetNull)
+  createdBy            User                @relation("EventCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  registrations        EventRegistration[]
+  attendance           Attendance[]
+  announcements        Announcement[]
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+
+  @@index([startAt, status])
+  @@index([clubId])
+  @@index([createdById])
+  @@map("events")
+}
+
+model EventRegistration {
+  id           String             @id @default(uuid()) @db.Uuid
+  eventId      String             @db.Uuid
+  userId       String             @db.Uuid
+  status       RegistrationStatus @default(PENDING)
+  registeredAt DateTime           @default(now())
+  cancelledAt  DateTime?
+  notes        String?            @db.Text
+  event        Event              @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attendance   Attendance?
+
+  @@unique([eventId, userId])
+  @@index([userId, status])
+  @@index([eventId, status])
+  @@map("event_registrations")
+}
+
+model Attendance {
+  id             String             @id @default(uuid()) @db.Uuid
+  eventId        String             @db.Uuid
+  userId         String             @db.Uuid
+  registrationId String?            @unique @db.Uuid
+  status         AttendanceStatus   @default(ABSENT)
+  checkedInAt    DateTime?
+  markedById     String?            @db.Uuid
+  notes          String?            @db.Text
+  event          Event              @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user           User               @relation("AttendanceUser", fields: [userId], references: [id], onDelete: Cascade)
+  registration   EventRegistration? @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  markedBy       User?              @relation("AttendanceMarker", fields: [markedById], references: [id], onDelete: SetNull)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  @@unique([eventId, userId])
+  @@index([eventId, status])
+  @@index([userId])
+  @@index([markedById])
+  @@map("attendance")
+}
+
+// ---------------------------------------------------------------------------
+// Announcements and operations
+// ---------------------------------------------------------------------------
+
+model Announcement {
+  id          String               @id @default(uuid()) @db.Uuid
+  title       String               @db.VarChar(200)
+  content     String               @db.Text
+  audience    AnnouncementAudience @default(ALL)
+  priority    AnnouncementPriority @default(NORMAL)
+  status      AnnouncementStatus   @default(DRAFT)
+  isPinned    Boolean              @default(false)
+  authorId    String               @db.Uuid
+  clubId      String?              @db.Uuid
+  eventId     String?              @db.Uuid
+  publishedAt DateTime?
+  expiresAt   DateTime?
+  author      User                 @relation("AnnouncementAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  club        Club?                @relation(fields: [clubId], references: [id], onDelete: SetNull)
+  event       Event?               @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  @@index([status, publishedAt])
+  @@index([audience])
+  @@index([clubId])
+  @@index([eventId])
+  @@map("announcements")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String?  @db.Uuid
+  action     String   @db.VarChar(80)
+  entityType String   @db.VarChar(80)
+  entityId   String?  @db.VarChar(80)
+  metadata   Json?
+  ipAddress  String?  @db.VarChar(64)
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model SystemSetting {
+  key         String   @id @db.VarChar(80)
+  value       Json
+  description String?  @db.VarChar(255)
+  updatedById String?  @db.Uuid
+  updatedBy   User?    @relation("SettingUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("system_settings")
+}
