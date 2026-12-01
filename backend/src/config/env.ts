@@ -75,5 +75,15 @@ if (!parsed.success) {
   process.exit(1);
 }
 
-export const env = parsed.data;
+const environment = parsed.data;
+
+export const env = {
+  ...environment,
+  // Tests must never point at the development database, even if a process has
+  // already loaded the development DATABASE_URL.
+  DATABASE_URL:
+    environment.NODE_ENV === 'test' && environment.TEST_DATABASE_URL
+      ? environment.TEST_DATABASE_URL
+      : environment.DATABASE_URL,
+};
 export type Env = z.infer<typeof envSchema>;

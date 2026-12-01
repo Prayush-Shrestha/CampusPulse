@@ -1,6 +1,7 @@
 import type { ErrorRequestHandler } from 'express';
 import { ZodError } from 'zod';
 import { env } from '../config/env.js';
+import { Prisma } from '../generated/prisma/client.js';
 import { ApiError } from '../utils/ApiError.js';
 import { sendError } from '../utils/response.js';
 
@@ -28,6 +29,28 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
 
   if (err instanceof SyntaxError && 'body' in err) {
     return sendError(res, 'Invalid JSON payload', 400);
+  }
+
+  if (err instanceof Prisma.PrismaClientKnownRequestError) {
+    if (err.code === 'P2025') {
+      return sendError(res, 'The requested record was not found', 404);
+    }
+
+    if (err.code === 'P2002') {
+      return sendError(res, 'A record with these details already exists', 409);
+    }
+
+    if (err.code === 'P2003') {
+      return sendError(
+        res,
+        'This record is still referenced by other data and cannot be removed',
+        409,
+      );
+    }
+  }
+
+  if (err instanceof Prisma.PrismaClientValidationError) {
+    return sendError(res, 'The request contains invalid data', 400);
   }
 
   if (env.NODE_ENV !== 'test') {

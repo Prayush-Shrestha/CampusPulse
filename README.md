@@ -18,9 +18,11 @@ npm install
 npm run dev
 ```
 
-The frontend runs at `http://localhost:3000`.
+The frontend runs at `http://localhost:3000`. The administrator console is at
+`http://localhost:3000/admin` and requires an administrator sign-in at
+`http://localhost:3000/login`.
 
-See `frontend/README.md` for the existing UI overview.
+See `frontend/README.md` for the UI overview and admin console details.
 
 ## Backend
 
@@ -45,6 +47,38 @@ accounts, database details, commands, and the current phase status.
 
 ## Current status
 
-- Frontend: existing UI scaffold, preserved and moved into `frontend/`.
-- Backend: Phase 4 complete — Express app, security middleware, environment validation, native PostgreSQL 17.12, Prisma 7 models and migration, verified database connections, and idempotent seed data.
-- Phase 5 adds JWT authentication, bcrypt password flows, RBAC, and auth endpoints. Business APIs and frontend integration follow in later phases.
+- **Phase 6 complete:** database-backed administrator panel with authentication,
+  user, event and club management, analytics, CSV reports and audit logging.
+- **Phase 5 complete:** JWT authentication with httpOnly access/refresh cookies,
+  bcrypt password hashing, refresh-token rotation and role-based access control.
+- **Phase 4 complete:** Prisma data model, approval migration and idempotent seed.
+- **Phases 1–3 complete:** Next.js frontend, Express API scaffold, environment
+  validation and the portable PostgreSQL 17.12 database.
+
+Phase 7 has not been started. The legacy student-facing workspace pages remain
+in place; Phase 6 adds a separate administrator shell under `/admin`.
+
+### Administrator accounts
+
+| Role | Email | Password |
+|---|---|---|
+| `SUPER_ADMIN` | `superadmin@campuspulse.local` | `SuperAdmin@123` |
+| `ADMIN` | `admin@campuspulse.local` | `Admin@12345` |
+
+Student (`student@campuspulse.local` / `Student@12345`) and club leader
+(`clubadmin@campuspulse.local` / `ClubAdmin@123`) accounts are intentionally
+denied administrator access. These credentials are for local development only.
+
+### Phase 6 verification
+
+```bash
+cd backend
+npm run typecheck
+npm run build
+npm test        # 33 integration and scaffold tests
+
+cd ../frontend
+npx tsc --noEmit
+npm run lint
+npm run build
+```

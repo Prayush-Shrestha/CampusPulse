@@ -4,13 +4,23 @@ REST API for the CampusPulse campus event and club management system.
 
 ## Current status
 
-**Phase 4 complete:** full Prisma data model, enums, referential actions, unique and check constraints, initial migration, and idempotent seed data.
+**Phase 6 complete:** database-backed administrator API with dashboard metrics,
+user, event and club management, approval and rejection workflows, analytics,
+CSV reports, audit logging and 33 passing tests.
 
-**Phase 3 complete:** native PostgreSQL 17.12, Prisma 7 client and configuration, verified database connections for development and test databases, and migration tooling.
+**Phase 5 complete:** JWT authentication with httpOnly access/refresh cookies,
+bcrypt password hashing, refresh-token rotation and RBAC middleware.
 
-**Phase 2 complete:** backend scaffold, dependency setup, environment validation, Express application, security middleware, health endpoint, consistent 404/error responses, and Vitest/Supertest test setup.
+**Phase 4 complete:** full Prisma data model, enums, referential actions, unique
+and check constraints, initial migration, and idempotent seed data.
 
-Authentication, business APIs, dashboards, and frontend integration are implemented in later phases.
+**Phases 1–3 complete:** backend scaffold, environment validation, Express
+application, security middleware, health endpoint, consistent 404/error
+responses, portable PostgreSQL 17.12 and Prisma 7 tooling.
+
+Phase 7 has not been started. Student and club-leader accounts are denied the
+`/api/v1/admin/*` APIs; only `ADMIN` and `SUPER_ADMIN` may sign in to the
+administrator portal.
 
 ## Requirements
 
@@ -79,8 +89,18 @@ npm run db:studio      # browse data in Prisma Studio
 ```
 
 Prisma 7 configuration lives in `prisma.config.ts`; the schema is
-`prisma/schema.prisma`. The initial migration is
-`prisma/migrations/20261130010347_init`.
+`prisma/schema.prisma`. Migrations:
+
+- `prisma/migrations/20261130010347_init` — initial data model.
+- `prisma/migrations/20261201043821_admin_approvals` — adds `REJECTED` states
+  and the `rejectionReason` columns for events and clubs.
+
+Apply migrations to the test database before running the integration suite:
+
+```bash
+$env:DATABASE_URL='postgresql://campuspulse:campuspulse@localhost:5434/campuspulse_test?schema=public'
+npx prisma migrate deploy
+```
 
 ## Data model
 
@@ -110,6 +130,8 @@ Key constraints:
 - One membership per user per club, one registration per user per event, and
   one attendance record per user per event.
 - Foreign keys use explicit `Cascade`, `Restrict`, or `SetNull` actions.
+- `clubs.rejectionReason` and `events.rejectionReason` retain the administrator
+  decision for rejected submissions.
 - Seven database check constraints cover year level, event chronology,
   capacity, registration deadlines, announcement publication and expiry, and
   attendance check-in timestamps.
@@ -180,6 +202,12 @@ Required variables:
 - `PORT`
 - `FRONTEND_URL`
 
+Token and password settings (defaults shown):
+
+- `ACCESS_TOKEN_TTL=15m`
+- `REFRESH_TOKEN_TTL=7d`
+- `BCRYPT_SALT_ROUNDS=12`
+
 Optional:
 
 - `TEST_DATABASE_URL` — defaults to the `campuspulse_test` database on port `5434`
@@ -223,23 +251,100 @@ backend/
 └── vitest.config.ts
 ```
 
-## Endpoints available now
+## Authentication
+
+Administrator authentication uses bcrypt password hashes and short-lived JWT
+access tokens. Successful sign-in sets two `httpOnly` cookies:
+
+| Cookie | Purpose |
+|---|---|
+| `campuspulse_access` | 15-minute JWT access token (`ACCESS_TOKEN_TTL`) |
+| `campuspulse_refresh` | 7-day rotating refresh token (`REFRESH_TOKEN_TTL`) |
+
+The refresh token is stored as a hash in `refresh_tokens`; every refresh rotates
+the token and revokes the previous one, so replaying a used token returns `401`.
+Logout clears both cookies and revokes the stored refresh token.
+
+The API also accepts `Authorization: Bearer <access-token>` for API testing.
+Only `ADMIN` and `SUPER_ADMIN` accounts may sign in. Student and club-leader
+accounts receive `403 Forbidden`, even if they hold a valid token, because admin
+routes are protected by `authenticate` and `requireAdmin` middleware.
+
+Role changes require `SUPER_ADMIN`; administrators cannot change their own role
+and `SUPER_ADMIN` accounts are protected from role or status changes.
+
+All admin responses include `success`, `message` and `data`, plus `meta` for
+paginated lists:
+
+```json
+{
+  "success": true,
+  "message": "Users retrieved successfully",
+  "data": [],
+  "meta": {
+    "page": 1,
+    "limit": 10,
+    "total": 24,
+    "totalPages": 3,
+    "hasNext": true,
+    "hasPrev": false
+  }
+}
+```
+
+CSV report responses use `Content-Type: text/csv` and an attachment
+`Content-Disposition` filename instead of the JSON envelope.
+
+## Endpoints
+
+### Platform
 
 - `GET /` — API identity
 - `GET /health` — health check
 - `GET /api/v1` — API version metadata
 
-All responses use the CampusPulse envelope:
+### Authentication (`/api/v1/auth`)
 
-```json
-{
-  "success": true,
-  "message": "Operation successful",
-  "data": {}
-}
-```
+- `POST /login` — sign in; accepts `{ email, password }`, sets session cookies.
+  Rate limited to 10 attempts per 15 minutes outside tests.
+- `POST /refresh` — rotate the refresh token and issue a new access token.
+- `POST /logout` — revoke the refresh token and clear session cookies.
+- `GET /me` — current authenticated user.
 
-Errors use:
+### Administrator (`/api/v1/admin`)
+
+Every route requires an authenticated `ADMIN` or `SUPER_ADMIN`.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/dashboard` | Database-derived statistics, six-month trends, pending approvals, upcoming events and recent audit activity |
+| `GET` | `/users` | Paginated users with `search`, `role` and `status` filters |
+| `GET` | `/users/:id` | Full user profile with memberships and registrations |
+| `PATCH` | `/users/:id/status` | Set `ACTIVE`, `INACTIVE` or `SUSPENDED` |
+| `PATCH` | `/users/:id/role` | Change role (super admin only) |
+| `GET` | `/events` | Paginated events with `search`, `status`, `category`, `clubId` and `from`/`to` filters |
+| `GET` | `/events/:id` | Event details, registration summary and attendance summary |
+| `PATCH` | `/events/:id` | Validate and update editable event fields |
+| `PATCH` | `/events/:id/approve` | Approve a draft/rejected event and publish it |
+| `PATCH` | `/events/:id/reject` | Reject with a required `reason` (5–1000 characters) |
+| `PATCH` | `/events/:id/status` | Move through `DRAFT`/`PUBLISHED`/`ONGOING`/`COMPLETED`/`CANCELLED` |
+| `DELETE` | `/events/:id` | Delete an event and its dependent records |
+| `GET` | `/events/:id/registrations` | Paginated registrations with `search` and `status` |
+| `GET` | `/clubs` | Paginated clubs with `search`, `status`, `category` and date filters |
+| `GET` | `/clubs/:id` | Club details, memberships and events |
+| `PATCH` | `/clubs/:id/approve` | Approve a club request (`PENDING`/`REJECTED` → `ACTIVE`) |
+| `PATCH` | `/clubs/:id/reject` | Reject with a required `reason` (5–1000 characters) |
+| `PATCH` | `/clubs/:id/status` | Set `ACTIVE`, `INACTIVE` or `ARCHIVED` |
+| `DELETE` | `/clubs/:id` | Delete a club; dependent memberships are removed |
+| `GET` | `/analytics?months=3..36` | Monthly events/users/registrations, cumulative growth, attendance, status mix, popular events and active clubs |
+| `GET` | `/reports/:type` | Generate an `events`, `users`, `clubs`, `attendance` or `registrations` report with `search`, `category`, `status`, `from`, `to` and pagination |
+| `GET` | `/reports/:type?format=csv` | Export every matching row as CSV |
+
+Event `DRAFT` status represents a submission awaiting approval. Rejections store
+the reason and the organiser can resubmit after the requested changes. All
+mutating administrator actions are written to `audit_logs`.
+
+### Errors
 
 ```json
 {
@@ -249,7 +354,33 @@ Errors use:
 }
 ```
 
+Validation errors return `400`, missing/invalid sessions `401`, insufficient
+roles `403`, missing records `404`, conflicts (duplicate email, slug or student
+ID) `409`, and unexpected failures `500`.
+
+## Tests
+
+```bash
+npm test
+```
+
+The suite runs against `TEST_DATABASE_URL` (`campuspulse_test`) and covers:
+
+- Health and API metadata.
+- Administrator login, cookie flags, invalid credentials, denied student and
+  club-leader login, refresh rotation, replay rejection, logout and `/auth/me`.
+- Unauthenticated `401` and role-based `403` admin access.
+- Dashboard statistics compared against direct Prisma counts.
+- User search/filter/pagination, profiles, status changes and role protections.
+- Event filtering, approval, rejection reasons, editing, status transitions,
+  deletion, registration listing and student denial.
+- Club filtering, approval, rejection, status changes and deletion.
+- Analytics series totals checked against database counts and sort order.
+- Every report type, report filters, empty ranges and CSV headers.
+
+Temporary records created by the tests are deleted in `afterAll`; seeded records
+are left untouched.
+
 ## Next phase
 
-Phase 5: authentication and authorization — JWT access/refresh tokens, bcrypt
-password handling, RBAC middleware, and auth endpoints.
+Phase 7 has not been started. Phase 6 is the current implementation baseline.

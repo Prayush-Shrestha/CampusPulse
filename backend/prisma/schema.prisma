@@ -42,6 +42,7 @@ enum ClubStatus {
   ACTIVE
   INACTIVE
   ARCHIVED
+  REJECTED
 }
 
 enum ClubMemberRole {
@@ -78,6 +79,7 @@ enum EventStatus {
   ONGOING
   COMPLETED
   CANCELLED
+  REJECTED
 }
 
 enum RegistrationStatus {
@@ -187,6 +189,7 @@ model Club {
   meetingSchedule String?          @db.VarChar(200)
   meetingLocation String?          @db.VarChar(200)
   foundedAt       DateTime?
+  rejectionReason String?          @db.Text
   adminId         String?          @db.Uuid
   createdById     String           @db.Uuid
   admin           User?            @relation("ClubAdmin", fields: [adminId], references: [id], onDelete: SetNull)
@@ -242,6 +245,7 @@ model Event {
   bannerUrl            String?             @db.VarChar(500)
   requiresRegistration Boolean             @default(true)
   publishedAt          DateTime?
+  rejectionReason      String?             @db.Text
   clubId               String?             @db.Uuid
   createdById          String              @db.Uuid
   club                 Club?               @relation(fields: [clubId], references: [id], onDelete: SetNull)
