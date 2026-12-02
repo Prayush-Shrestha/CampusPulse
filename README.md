@@ -13,7 +13,7 @@ audiences:
 All screens use live PostgreSQL data through the REST API. There is no mock
 data in any completed workflow.
 
-> **Phase 8 status:** local implementation and verification are complete. The
+
 > project is not deployed or hosted anywhere. All commands below run locally.
 
 ## Technology stack
