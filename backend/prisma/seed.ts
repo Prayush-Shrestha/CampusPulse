@@ -1123,7 +1123,7 @@ interface SeedSetting {
 const settings: SeedSetting[] = [
   {
     key: 'campus.name',
-    value: 'CampusPulse University',
+    value: 'ABC University',
     description: 'Public campus name used across the workspace.',
   },
   {

@@ -102,7 +102,7 @@ export default function LoginPage() {
           </span>
           <div>
             <b>CampusPulse</b>
-            <small>Northfield University</small>
+            <small>ABC University</small>
           </div>
         </div>
 

@@ -95,9 +95,9 @@ export default function WorkspaceShell({
         </div>
 
         <div className="admin-workspace">
-          <span className="admin-workspace-mark">NU</span>
+          <span className="admin-workspace-mark">AU</span>
           <div>
-            <b>Northfield University</b>
+            <b>ABC University</b>
             <small>{sectionLabel}</small>
           </div>
           <ShieldCheck size={16} />
