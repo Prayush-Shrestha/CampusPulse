@@ -64,7 +64,15 @@ export interface AuthUser {
   lastName: string;
   role: Role;
   status: UserStatus;
+  studentId?: string | null;
+  department?: string | null;
+  yearLevel?: number | null;
+  phone?: string | null;
   avatarUrl: string | null;
+  bio?: string | null;
+  lastLoginAt?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface UserSummary {

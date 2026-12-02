@@ -4,6 +4,7 @@ import type { AuthUser } from '../types/auth.js';
 import { ApiError } from '../utils/ApiError.js';
 import { buildPaginationMeta } from '../utils/pagination.js';
 import { recordAudit } from './audit.service.js';
+import { notifyUsers } from './notification.service.js';
 import type {
   clubStatusSchema,
   listClubsQuery,
@@ -22,6 +23,27 @@ const clubRoleOrder: Record<string, number> = {
   TREASURER: 3,
   OFFICER: 4,
   MEMBER: 5,
+};
+
+const notifyClubLeaders = async (
+  club: { id: string; name: string; adminId: string | null; createdById: string },
+  title: string,
+  message: string,
+  type: string,
+) => {
+  const recipients = [...new Set([club.adminId, club.createdById])].filter(
+    (id): id is string => Boolean(id),
+  );
+
+  await notifyUsers(
+    recipients.map((userId) => ({
+      userId,
+      type,
+      title,
+      message,
+      link: `/leader/club`,
+    })),
+  );
 };
 
 export const listClubs = async (query: ListClubsQuery) => {
@@ -165,7 +187,13 @@ export const approveClub = async (
 ) => {
   const club = await prisma.club.findUnique({
     where: { id },
-    select: { id: true, status: true, name: true },
+    select: {
+      id: true,
+      status: true,
+      name: true,
+      adminId: true,
+      createdById: true,
+    },
   });
 
   if (!club) {
@@ -190,6 +218,13 @@ export const approveClub = async (
     ipAddress,
   });
 
+  await notifyClubLeaders(
+    club,
+    'Club approved',
+    `${club.name} has been approved and is now active on CampusPulse.`,
+    'CLUB_APPROVED',
+  );
+
   return getClubDetail(id);
 };
 
@@ -201,7 +236,13 @@ export const rejectClub = async (
 ) => {
   const club = await prisma.club.findUnique({
     where: { id },
-    select: { id: true, status: true, name: true },
+    select: {
+      id: true,
+      status: true,
+      name: true,
+      adminId: true,
+      createdById: true,
+    },
   });
 
   if (!club) {
@@ -226,6 +267,13 @@ export const rejectClub = async (
     ipAddress,
   });
 
+  await notifyClubLeaders(
+    club,
+    'Club registration needs changes',
+    `${club.name} was not approved: ${input.reason}`,
+    'CLUB_REJECTED',
+  );
+
   return getClubDetail(id);
 };
 
@@ -237,7 +285,13 @@ export const updateClubStatus = async (
 ) => {
   const club = await prisma.club.findUnique({
     where: { id },
-    select: { id: true, status: true, name: true },
+    select: {
+      id: true,
+      status: true,
+      name: true,
+      adminId: true,
+      createdById: true,
+    },
   });
 
   if (!club) {
@@ -260,6 +314,13 @@ export const updateClubStatus = async (
     metadata: { name: club.name, from: club.status, to: input.status },
     ipAddress,
   });
+
+  await notifyClubLeaders(
+    club,
+    'Club status updated',
+    `${club.name} is now marked as ${input.status.toLowerCase()}.`,
+    'CLUB_STATUS_CHANGED',
+  );
 
   return getClubDetail(id);
 };

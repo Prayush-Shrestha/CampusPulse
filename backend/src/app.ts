@@ -10,6 +10,7 @@ import { notFoundHandler } from './middleware/not-found.js';
 import { apiRouter } from './routes/index.js';
 import { ApiError } from './utils/ApiError.js';
 import { sendSuccess } from './utils/response.js';
+import { uploadDirectory } from './utils/uploads.js';
 
 const app = express();
 
@@ -103,6 +104,8 @@ app.get('/health', (_req, res) => {
 });
 
 app.use('/api/v1', apiRouter);
+
+app.use('/uploads', express.static(uploadDirectory, { maxAge: '1d' }));
 
 app.use(notFoundHandler);
 app.use(errorHandler);

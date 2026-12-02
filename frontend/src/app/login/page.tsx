@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ArrowRight,
@@ -15,22 +16,24 @@ import {
 import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { homeForRole } from '@/lib/roles';
+import type { AuthUser } from '@/lib/types';
 
 const features = [
   {
     icon: CalendarDays,
-    title: 'Approval workflows',
-    text: 'Review events and club requests with clear, recorded decisions.',
+    title: 'Discover campus life',
+    text: 'Find events, join clubs and keep every registration in one place.',
   },
   {
     icon: BarChart3,
-    title: 'Live campus analytics',
-    text: 'Understand registrations, attendance and growth from real data.',
+    title: 'Lead your community',
+    text: 'Club leaders manage events, members, attendance and approvals.',
   },
   {
     icon: Users,
-    title: 'Community management',
-    text: 'Keep student accounts, clubs and memberships in good order.',
+    title: 'Run the campus',
+    text: 'Administrators review submissions and keep operations moving.',
   },
 ];
 
@@ -45,9 +48,31 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!loading && user) {
-      router.replace('/admin');
+      router.replace(homeForRole(user.role));
     }
   }, [loading, router, user]);
+
+  const targetFor = (loggedIn: AuthUser): string => {
+    const requested =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search).get('next')
+        : null;
+    const home = homeForRole(loggedIn.role);
+
+    if (!requested || !requested.startsWith('/')) return home;
+
+    if (loggedIn.role === 'ADMIN' || loggedIn.role === 'SUPER_ADMIN') {
+      return requested.startsWith('/admin') ? requested : home;
+    }
+
+    if (loggedIn.role === 'CLUB_ADMIN') {
+      return requested.startsWith('/admin') ? home : requested;
+    }
+
+    return requested.startsWith('/admin') || requested.startsWith('/leader')
+      ? home
+      : requested;
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -55,12 +80,8 @@ export default function LoginPage() {
     setSubmitting(true);
 
     try {
-      await login(email.trim(), password);
-      const next =
-        typeof window !== 'undefined'
-          ? new URLSearchParams(window.location.search).get('next')
-          : null;
-      router.replace(next && next.startsWith('/admin') ? next : '/admin');
+      const loggedIn = await login(email.trim(), password);
+      router.replace(targetFor(loggedIn));
     } catch (cause) {
       setError(
         cause instanceof ApiError
@@ -88,12 +109,12 @@ export default function LoginPage() {
         <div className="login-brand-copy">
           <span className="login-eyebrow">
             <ShieldCheck size={15} />
-            Administrator portal
+            One campus, every role
           </span>
-          <h1>Campus operations, in one place.</h1>
+          <h1>Your campus, connected.</h1>
           <p>
-            Manage student accounts, approve campus events, support clubs and
-            follow engagement across the university.
+            Sign in to discover events, lead your club or manage campus
+            operations from a single account.
           </p>
         </div>
 
@@ -115,7 +136,7 @@ export default function LoginPage() {
         </ul>
 
         <p className="login-brand-foot">
-          Protected by role-based access control and audited administrator actions.
+          Protected by role-based access control and audited account activity.
         </p>
       </section>
 
@@ -125,8 +146,8 @@ export default function LoginPage() {
             <span className="login-card-mark">
               <ShieldCheck size={20} />
             </span>
-            <h2>Sign in to administration</h2>
-            <p>Use your campus administrator credentials to continue.</p>
+            <h2>Sign in to CampusPulse</h2>
+            <p>Students, club leaders and administrators use the same form.</p>
           </div>
 
           {error ? (
@@ -178,7 +199,7 @@ export default function LoginPage() {
                 </>
               ) : (
                 <>
-                  Continue to dashboard
+                  Continue to CampusPulse
                   <ArrowRight size={17} />
                 </>
               )}
@@ -186,8 +207,10 @@ export default function LoginPage() {
           </form>
 
           <p className="login-card-foot">
-            Student and club accounts cannot access this portal. Contact the
-            platform owner if you need administrator access.
+            New to CampusPulse?{' '}
+            <Link href="/register" className="login-inline-link">
+              Create a student account
+            </Link>
           </p>
         </div>
       </section>

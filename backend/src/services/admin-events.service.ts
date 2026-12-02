@@ -4,6 +4,7 @@ import type { AuthUser } from '../types/auth.js';
 import { ApiError } from '../utils/ApiError.js';
 import { buildPaginationMeta } from '../utils/pagination.js';
 import { recordAudit } from './audit.service.js';
+import { notifyUsers } from './notification.service.js';
 import type {
   eventUpdateSchema,
   eventStatusSchema,
@@ -29,6 +30,7 @@ const eventListSelect = {
   location: true,
   capacity: true,
   publishedAt: true,
+  submittedAt: true,
   rejectionReason: true,
   createdAt: true,
   club: { select: { id: true, name: true } },
@@ -38,6 +40,32 @@ const eventListSelect = {
 
 const statusCounts = (rows: { status: string; _count: { _all: number } }[]) =>
   Object.fromEntries(rows.map((row) => [row.status, row._count._all]));
+
+const notifyEventStakeholders = async (
+  event: {
+    id: string;
+    title: string;
+    createdById: string;
+    club: { adminId: string | null } | null;
+  },
+  title: string,
+  message: string,
+  type: string,
+) => {
+  const recipients = [
+    ...new Set([event.createdById, event.club?.adminId]),
+  ].filter((id): id is string => Boolean(id));
+
+  await notifyUsers(
+    recipients.map((userId) => ({
+      userId,
+      type,
+      title,
+      message,
+      link: '/leader/events',
+    })),
+  );
+};
 
 export const listEvents = async (query: ListEventsQuery) => {
   const search = query.search?.trim();
@@ -283,7 +311,13 @@ export const approveEvent = async (
 ) => {
   const event = await prisma.event.findUnique({
     where: { id },
-    select: { id: true, status: true, title: true },
+    select: {
+      id: true,
+      status: true,
+      title: true,
+      createdById: true,
+      club: { select: { adminId: true } },
+    },
   });
 
   if (!event) {
@@ -312,6 +346,13 @@ export const approveEvent = async (
     ipAddress,
   });
 
+  await notifyEventStakeholders(
+    event,
+    'Event approved',
+    `"${event.title}" has been approved and published.`,
+    'EVENT_APPROVED',
+  );
+
   return getEventDetail(id);
 };
 
@@ -323,7 +364,13 @@ export const rejectEvent = async (
 ) => {
   const event = await prisma.event.findUnique({
     where: { id },
-    select: { id: true, status: true, title: true },
+    select: {
+      id: true,
+      status: true,
+      title: true,
+      createdById: true,
+      club: { select: { adminId: true } },
+    },
   });
 
   if (!event) {
@@ -348,6 +395,13 @@ export const rejectEvent = async (
     ipAddress,
   });
 
+  await notifyEventStakeholders(
+    event,
+    'Event submission needs changes',
+    `"${event.title}" was not approved: ${input.reason}`,
+    'EVENT_REJECTED',
+  );
+
   return getEventDetail(id);
 };
 
@@ -359,7 +413,14 @@ export const updateEventStatus = async (
 ) => {
   const event = await prisma.event.findUnique({
     where: { id },
-    select: { id: true, status: true, title: true, publishedAt: true },
+    select: {
+      id: true,
+      status: true,
+      title: true,
+      publishedAt: true,
+      createdById: true,
+      club: { select: { adminId: true } },
+    },
   });
 
   if (!event) {
@@ -390,6 +451,13 @@ export const updateEventStatus = async (
     },
     ipAddress,
   });
+
+  await notifyEventStakeholders(
+    event,
+    'Event status updated',
+    `"${event.title}" is now marked as ${input.status.toLowerCase()}.`,
+    'EVENT_STATUS_CHANGED',
+  );
 
   return getEventDetail(id);
 };

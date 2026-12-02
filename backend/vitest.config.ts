@@ -9,5 +9,6 @@ export default defineConfig({
     },
     restoreMocks: true,
     clearMocks: true,
+    fileParallelism: false,
   },
 });

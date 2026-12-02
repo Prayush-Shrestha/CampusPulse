@@ -138,7 +138,7 @@ describe('Phase 6 authentication', () => {
     expect(cookies.every((cookie) => cookie.includes('HttpOnly'))).toBe(true);
   });
 
-  it('rejects invalid credentials and non-administrator accounts', async () => {
+  it('rejects invalid credentials but allows every active role to sign in', async () => {
     const wrongPassword = await request(app)
       .post('/api/v1/auth/login')
       .send({ email: superAdmin.email, password: 'WrongPassword@1' });
@@ -147,12 +147,14 @@ describe('Phase 6 authentication', () => {
     const studentLogin = await request(app)
       .post('/api/v1/auth/login')
       .send({ email: student.email, password: 'Student@12345' });
-    expect(studentLogin.status).toBe(403);
+    expect(studentLogin.status).toBe(200);
+    expect(studentLogin.body.data.user.role).toBe('STUDENT');
 
     const clubAdminLogin = await request(app)
       .post('/api/v1/auth/login')
       .send({ email: clubAdmin.email, password: 'ClubAdmin@123' });
-    expect(clubAdminLogin.status).toBe(403);
+    expect(clubAdminLogin.status).toBe(200);
+    expect(clubAdminLogin.body.data.user.role).toBe('CLUB_ADMIN');
 
     const invalidEmail = await request(app)
       .post('/api/v1/auth/login')
@@ -271,7 +273,9 @@ describe('Phase 6 dashboard', () => {
       prisma.event.count({
         where: { startAt: { gte: new Date() }, status: { in: ['PUBLISHED', 'ONGOING'] } },
       }),
-      prisma.event.count({ where: { status: 'DRAFT' } }),
+      prisma.event.count({
+        where: { status: 'DRAFT', submittedAt: { not: null } },
+      }),
       prisma.club.count({ where: { status: 'PENDING' } }),
       prisma.eventRegistration.count(),
       prisma.attendance.groupBy({ by: ['status'], _count: { _all: true } }),

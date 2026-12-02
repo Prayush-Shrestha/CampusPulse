@@ -1,2 +1,5 @@
-import ModulePage from '@/components/ModulePage';
-export default function Page(){return <ModulePage moduleKey="reports"/>}
+import { redirect } from 'next/navigation';
+
+export default function ReportsPage() {
+  redirect('/attendance');
+}

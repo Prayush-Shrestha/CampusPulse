@@ -1,109 +1,105 @@
-# CampusPulse — Campus Event & Club Management System
+# CampusPulse Frontend
 
-A Next.js 15 dashboard for university events, student clubs, registrations,
-attendance, announcements and reports, with a database-backed administrator
-console for Phase 6.
-
-## Technology stack
-
-- Next.js 15 App Router
-- React 19
-- TypeScript
-- Plain CSS in `src/app/globals.css`
-- Lucide React icons
-- Custom SVG charts (no chart library)
-
-The CampusPulse API lives in `../backend`.
+Next.js 15 (App Router) + React 19 + TypeScript interface for CampusPulse. The
+frontend uses live data from the Express API in `../backend`; nothing in the
+completed workflows is mocked. See the [root README](../README.md) for full
+project setup and the demo script.
 
 ## Getting started
 
-1. Install Node.js 22.12 or newer.
-2. Open the `frontend` folder in VS Code.
-3. Run `npm install`.
-4. Start the API from `../backend` with `npm run db:start` and `npm run dev`.
-5. Run `npm run dev` here.
-6. Visit http://localhost:3000.
+```powershell
+cd frontend
+npm install
+Copy-Item .env.example .env.local   # optional; defaults to localhost:5000
+npm run dev
+```
 
-The frontend calls `http://localhost:5000/api/v1` by default. Override it with
-`NEXT_PUBLIC_API_BASE_URL` if the API runs elsewhere. Session cookies require the
-API's `FRONTEND_URL` to match the frontend origin and CORS credentials to remain
-enabled.
+Open `http://localhost:3000`. Start PostgreSQL and the API first:
 
-## Administrator console
+```powershell
+cd ../backend
+npm run db:start
+npm run dev
+```
 
-Sign in at `/login` with an administrator account, then use `/admin`. Visiting
-`/admin` without a session redirects to `/login?next=%2Fadmin`; signing in again
-redirects back to the requested page.
+`NEXT_PUBLIC_API_BASE_URL` overrides the default API base URL
+`http://localhost:5000/api/v1`. Session cookies require the API's
+`FRONTEND_URL` to match the browser origin and CORS credentials to stay enabled.
 
-Demo accounts:
+## Routes
 
-| Role | Email | Password |
-|---|---|---|
-| `SUPER_ADMIN` | `superadmin@campuspulse.local` | `SuperAdmin@123` |
-| `ADMIN` | `admin@campuspulse.local` | `Admin@12345` |
+### Authentication
 
-Student and club-leader accounts are rejected by the API and cannot use the
-console. These credentials are for local development only.
+- `/login` — sign in for every role; redirects to `/`, `/leader` or `/admin`.
+- `/register` — student self-registration.
 
-### Admin pages
+### Student workspace
 
-- `/admin` — database-derived overview: eight live statistics cards, registration
-  activity chart, attendance donut, upcoming events, pending event and club
-  approvals, and recent audit activity.
-- `/admin/users` — searchable and filterable user table, profile details, account
-  activation/deactivation and super-admin role changes.
-- `/admin/events` — event catalogue with status and category filters, detail
-  review, approval/rejection with reasons, editing, lifecycle status changes,
-  deletion confirmation and paginated registrations.
-- `/admin/clubs` — club directory with status and category filters, club detail,
-  approval/rejection with reasons, status changes and deletion confirmation.
-- `/admin/analytics` — monthly event creation, user sign-ups, cumulative user
-  growth, registration activity, attendance statistics, status mix, popular
-  events and active clubs, with a 3–36 month range selector.
-- `/admin/reports` — event, user, club, attendance and registration reports with
-  search, category/status and date filters, pagination and full CSV export.
+- `/` — dashboard with upcoming events, registrations, clubs and attendance.
+- `/events` — searchable/filterable catalogue with detail dialogs and
+  registration.
+- `/clubs` — club directory, membership requests and cancellation.
+- `/registrations` — upcoming and past registrations with statuses.
+- `/attendance` — personal attendance history.
+- `/announcements` — campus, club and event announcements.
+- `/settings` — profile, avatar upload and password change.
+- `/reports` — redirects to `/` (reports are administrator-only).
 
-The admin shell includes a responsive sidebar, topbar breadcrumbs, notification
-dropdown for pending approvals and a profile menu with sign-out. Destructive
-actions use confirmation dialogs. All data is loaded from the API; nothing is
-hardcoded or simulated.
+### Club leader workspace
 
-## Legacy workspace pages
+- `/leader` — owned-club dashboard.
+- `/leader/events` — create, edit, submit, cancel and delete events.
+- `/leader/events/[id]` — event detail with registrations and attendance.
+- `/leader/memberships` — approve/reject/remove membership requests.
+- `/leader/club` — owned club profile and logo.
+- `/leader/statistics` — club metrics.
 
-The Phase 1–5 scaffold pages remain available outside `/admin`:
+Club leaders can also use the student workspace. The `/leader` route is guarded
+in `src/middleware.ts` and re-checked by the leader layout and API.
 
-- `/` Overview dashboard
-- `/events` Event management
-- `/clubs` Club management
-- `/registrations` Registration management
-- `/attendance` Attendance tracking
-- `/announcements` Campus announcements
-- `/reports` Reports and analytics
-- `/settings` Workspace settings
+### Administrator console
 
-These pages are preserved for later phases and do not yet use the live APIs.
+- `/admin` — live dashboard, trends, pending approvals and audit activity.
+- `/admin/users` — search, filters, profiles, status and role changes.
+- `/admin/events` — review, edit, approve/reject, status changes and deletion.
+- `/admin/clubs` — approve/reject, status changes and deletion.
+- `/admin/analytics` — 3–36 month analytics.
+- `/admin/reports` — filtered reports and full CSV export.
+
+Students and club leaders are redirected away from `/admin` by middleware and
+receive `403` from the API even if they request it directly.
 
 ## Session handling
 
-The API sets httpOnly `campuspulse_access` and `campuspulse_refresh` cookies. The
-browser client sends cookies with every request and automatically retries once
-after a `401` by calling `/auth/refresh`. `src/middleware.ts` performs an early
-cookie-presence check for `/admin` and `/login`; the protected admin layout also
-verifies the signed-in user's role before rendering.
+The API sets `httpOnly` `campuspulse_access` and `campuspulse_refresh` cookies.
+`src/lib/api.ts` sends cookies with every request and retries once after a `401`
+by calling `/auth/refresh`. `src/middleware.ts` performs an early cookie-presence
+check, while layouts and API authorization perform the authoritative role checks.
+
+## Shared UI
+
+- `WorkspaceShell`, notification bell and responsive navigation for student and
+  leader pages.
+- Reusable confirmation dialogs, loading skeletons, empty states and inline
+  errors.
+- Workspace styling in `src/app/globals.css`, including responsive breakpoints.
+- Avatar and event/club image uploads through `POST /uploads/image`; Cloudinary
+  is used when the backend is configured for it, otherwise local API storage.
 
 ## Verification
 
-```bash
+```powershell
 npx tsc --noEmit
 npm run lint
 npm run build
+npm audit --omit=dev
 ```
 
-The production build generates 18 routes, including the six admin pages, login,
-the preserved workspace pages and `_not-found`.
+Verified locally: typecheck passing, lint with no warnings, production build
+with 24 routes and 0 production dependency vulnerabilities.
 
-## Current status
+## Status
 
-Phase 6 is complete: a responsive, database-backed administrator console with
-authentication, RBAC, user/event/club management, approvals, analytics, CSV
-reports and audit logging. Phase 7 has not been started.
+Phase 8 is complete for local development: student, club-leader, administrator,
+notification and upload workflows are implemented against the live API. The
+project is not deployed.

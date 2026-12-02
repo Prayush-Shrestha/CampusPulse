@@ -17,8 +17,20 @@ interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<AuthUser>;
+  register: (input: RegisterInput) => Promise<AuthUser>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
+}
+
+export interface RegisterInput {
+  firstName: string;
+  lastName: string;
+  email: string;
+  password: string;
+  studentId?: string;
+  department?: string;
+  yearLevel?: number;
+  phone?: string;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -66,9 +78,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [router]);
 
+  const register = useCallback(async (input: RegisterInput) => {
+    const result = await api.post<{ user: AuthUser }>(
+      '/auth/register',
+      input,
+      { skipRefresh: true },
+    );
+    setUser(result.data.user);
+    setLoading(false);
+    return result.data.user;
+  }, []);
+
   const value = useMemo(
-    () => ({ user, loading, login, logout, refresh }),
-    [user, loading, login, logout, refresh],
+    () => ({ user, loading, login, register, logout, refresh }),
+    [user, loading, login, register, logout, refresh],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

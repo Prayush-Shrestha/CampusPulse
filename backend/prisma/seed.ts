@@ -586,6 +586,7 @@ interface SeedEvent {
   clubKey: number | null;
   createdByKey: number;
   publishedAt: Date | null;
+  submittedAt?: Date | null;
   requiresRegistration: boolean;
 }
 
@@ -750,6 +751,7 @@ const events: SeedEvent[] = [
     clubKey: 1,
     createdByKey: 2,
     publishedAt: null,
+    submittedAt: daysAgo(1),
     requiresRegistration: true,
   },
   {
@@ -1307,6 +1309,7 @@ const seed = async (): Promise<void> => {
         clubId: event.clubKey === null ? null : clubId(event.clubKey),
         createdById: userId(event.createdByKey),
         publishedAt: event.publishedAt,
+        submittedAt: event.submittedAt ?? null,
         requiresRegistration: event.requiresRegistration,
       },
       create: {
@@ -1324,6 +1327,7 @@ const seed = async (): Promise<void> => {
         clubId: event.clubKey === null ? null : clubId(event.clubKey),
         createdById: userId(event.createdByKey),
         publishedAt: event.publishedAt,
+        submittedAt: event.submittedAt ?? null,
         requiresRegistration: event.requiresRegistration,
       },
     });

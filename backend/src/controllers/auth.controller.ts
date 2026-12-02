@@ -1,10 +1,22 @@
 import type { Request } from 'express';
-import type { Response } from 'express';
-import { refreshSession, login, logout, getCurrentUser } from '../services/auth.service.js';
+import {
+  changePassword,
+  getCurrentUser,
+  login,
+  logout,
+  refreshSession,
+  register,
+  updateProfile,
+} from '../services/auth.service.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { clearAuthCookies, REFRESH_COOKIE } from '../utils/tokens.js';
 import { sendSuccess } from '../utils/response.js';
-import { loginSchema } from '../validators/auth.validator.js';
+import {
+  changePasswordSchema,
+  loginSchema,
+  registerSchema,
+  updateProfileSchema,
+} from '../validators/auth.validator.js';
 
 const sessionContext = (req: Request) => ({
   userAgent: req.get('user-agent') ?? undefined,
@@ -14,10 +26,15 @@ const sessionContext = (req: Request) => ({
 const refreshCookie = (req: Request): string | undefined =>
   (req.cookies as Record<string, string | undefined> | undefined)?.[REFRESH_COOKIE];
 
+export const registerController = asyncHandler(async (req, res) => {
+  const input = registerSchema.parse(req.body);
+  const result = await register(input, sessionContext(req), res);
+  return sendSuccess(res, { user: result.user }, 'Student account created', 201);
+});
+
 export const loginController = asyncHandler(async (req, res) => {
   const input = loginSchema.parse(req.body);
   const result = await login(input.email, input.password, sessionContext(req), res);
-
   return sendSuccess(res, { user: result.user }, 'Signed in successfully');
 });
 
@@ -39,9 +56,17 @@ export const logoutController = asyncHandler(async (req, res) => {
 
 export const meController = asyncHandler(async (req, res) => {
   const user = await getCurrentUser(req.user!.id);
-  return sendSuccess(res, { user }, 'Current administrator');
+  return sendSuccess(res, { user }, 'Current user profile');
 });
 
-export const adminSessionController = asyncHandler(async (req: Request, res: Response) => {
-  return sendSuccess(res, { user: req.user }, 'Current administrator');
+export const updateProfileController = asyncHandler(async (req, res) => {
+  const input = updateProfileSchema.parse(req.body);
+  const user = await updateProfile(req.user!.id, input, req.ip);
+  return sendSuccess(res, { user }, 'Profile updated');
+});
+
+export const changePasswordController = asyncHandler(async (req, res) => {
+  const input = changePasswordSchema.parse(req.body);
+  await changePassword(req.user!.id, input, sessionContext(req), res);
+  return sendSuccess(res, null, 'Password changed');
 });

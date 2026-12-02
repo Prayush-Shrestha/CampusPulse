@@ -150,6 +150,7 @@ model User {
   announcements    Announcement[]      @relation("AnnouncementAuthor")
   auditLogs        AuditLog[]
   settingsUpdated  SystemSetting[]     @relation("SettingUpdatedBy")
+  notifications    Notification[]
 
   @@index([role])
   @@index([status])
@@ -245,6 +246,7 @@ model Event {
   bannerUrl            String?             @db.VarChar(500)
   requiresRegistration Boolean             @default(true)
   publishedAt          DateTime?
+  submittedAt          DateTime?
   rejectionReason      String?             @db.Text
   clubId               String?             @db.Uuid
   createdById          String              @db.Uuid
@@ -257,6 +259,7 @@ model Event {
   updatedAt            DateTime            @updatedAt
 
   @@index([startAt, status])
+  @@index([status, submittedAt])
   @@index([clubId])
   @@index([createdById])
   @@map("events")
@@ -360,4 +363,20 @@ model SystemSetting {
   updatedAt   DateTime @updatedAt
 
   @@map("system_settings")
+}
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  type      String    @db.VarChar(60)
+  title     String    @db.VarChar(200)
+  message   String    @db.Text
+  link      String?   @db.VarChar(300)
+  isRead    Boolean   @default(false)
+  readAt    DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
 }

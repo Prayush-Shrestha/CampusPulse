@@ -70,3 +70,5 @@ export const requireRoles = (...roles: Role[]): RequestHandler => {
 };
 
 export const requireAdmin = requireRoles('ADMIN', 'SUPER_ADMIN');
+export const requireStudent = requireRoles('STUDENT', 'CLUB_ADMIN');
+export const requireClubLeader = requireRoles('CLUB_ADMIN');

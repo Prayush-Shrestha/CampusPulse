@@ -125,6 +125,26 @@ export const api = {
   delete: <T>(path: string, options?: RequestOptions) =>
     execute<T>(path, { ...options, method: 'DELETE' }),
 
+  upload: async <T>(path: string, file: File): Promise<ApiResult<T>> => {
+    const body = new FormData();
+    body.append('file', file);
+
+    const request = () =>
+      fetch(`${API_BASE_URL}${path}`, {
+        method: 'POST',
+        credentials: 'include',
+        body,
+      });
+
+    let response = await request();
+
+    if (response.status === 401 && (await refreshSession())) {
+      response = await request();
+    }
+
+    return parseResponse<T>(response);
+  },
+
   download: async (path: string): Promise<Blob> => {
     const request = () =>
       fetch(`${API_BASE_URL}${path}`, {
