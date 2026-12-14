@@ -1,0 +1,72 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-tests:
+    name: Backend Tests (PostgreSQL 17)
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: campuspulse
+          POSTGRES_PASSWORD: campuspulse
+          POSTGRES_DB: campuspulse_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U campuspulse -d campuspulse_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    defaults:
+      run:
+        working-directory: backend
+
+    env:
+      NODE_ENV: test
+      FRONTEND_URL: http://localhost:3000
+      DATABASE_URL: postgresql://campuspulse:campuspulse@localhost:5432/campuspulse_test?schema=public
+      TEST_DATABASE_URL: postgresql://campuspulse:campuspulse@localhost:5432/campuspulse_test?schema=public
+      JWT_ACCESS_SECRET: ci-test-access-secret-key-at-least-32-chars-long-001
+      JWT_REFRESH_SECRET: ci-test-refresh-secret-key-at-least-32-chars-long-002
+      BCRYPT_SALT_ROUNDS: "10"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npm run prisma:generate
+
+      - name: Apply Prisma migrations to test database
+        run: npx prisma migrate deploy
+
+      - name: Seed test database
+        run: npm run db:seed
+
+      - name: Typecheck backend
+        run: npm run typecheck
+
+      - name: Run backend tests
+        run: npm test
+
+      - name: Build backend
+        run: npm run build

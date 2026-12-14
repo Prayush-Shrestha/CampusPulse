@@ -26,6 +26,10 @@ const envSchema = z
       .min(32, 'JWT_REFRESH_SECRET must be at least 32 characters'),
     ACCESS_TOKEN_TTL: z.string().min(1).default('15m'),
     REFRESH_TOKEN_TTL: z.string().min(1).default('7d'),
+    COOKIE_SAME_SITE: z.preprocess(
+      emptyToUndefined,
+      z.enum(['lax', 'strict', 'none']).default('lax'),
+    ),
     BCRYPT_SALT_ROUNDS: z.coerce.number().int().min(10).max(15).default(12),
 
     CLOUDINARY_CLOUD_NAME: optionalString,

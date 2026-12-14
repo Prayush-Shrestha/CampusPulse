@@ -1,0 +1,37 @@
+databases:
+  - name: campuspulse-demo-db
+    databaseName: campuspulse_demo
+    user: campuspulse_demo
+    plan: free
+
+services:
+  - type: web
+    name: campuspulse-demo-api
+    runtime: node
+    rootDir: backend
+    plan: free
+    buildCommand: npm ci && npm run build
+    preDeployCommand: npm run db:demo:refresh
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: campuspulse-demo-db
+          property: connectionString
+      - key: FRONTEND_URL
+        sync: false
+      - key: COOKIE_SAME_SITE
+        value: lax
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: ACCESS_TOKEN_TTL
+        value: 15m
+      - key: REFRESH_TOKEN_TTL
+        value: 7d
+      - key: BCRYPT_SALT_ROUNDS
+        value: "12"
