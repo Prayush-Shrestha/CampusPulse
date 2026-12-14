@@ -1,5 +1,7 @@
 # CampusPulse — Campus Event & Club Management System
 
+[![Backend CI](https://github.com/Prayush-Shrestha/CampusPulse/actions/workflows/backend-ci.yml/badge.svg)](https://github.com/Prayush-Shrestha/CampusPulse/actions/workflows/backend-ci.yml)
+
 CampusPulse is a full-stack campus event and club management system for three
 audiences:
 
@@ -12,6 +14,33 @@ audiences:
 
 All screens use live PostgreSQL data through the REST API. There is no mock
 data in any completed workflow.
+
+## Live Demo & Walkthrough
+
+| Deliverable | Status / Link |
+|---|---|
+| **Live Demo** | **Pending deployment** — Render + Vercel configuration is ready in [`render.yaml`](./render.yaml) and [`frontend/next.config.ts`](./frontend/next.config.ts); awaiting hosting account connection |
+| **Walkthrough Video (60–120s)** | **Pending recording** — end-to-end workflow verified locally; awaiting hosted demo and screen-recording environment |
+| **Backend CI** | [GitHub Actions — Backend CI](https://github.com/Prayush-Shrestha/CampusPulse/actions/workflows/backend-ci.yml) |
+
+### Try the Three Demo Roles
+
+Use these seeded demo accounts (fictional data scoped to the demo database):
+
+| Role | Email | Password | Landing page |
+|---|---|---|---|
+| **Club Leader** (`CLUB_ADMIN`) | `clubadmin@campuspulse.local` | `ClubAdmin@123` | `/leader` |
+| **Administrator** (`ADMIN`) | `admin@campuspulse.local` | `Admin@12345` | `/admin` |
+| **Student** (`STUDENT`) | `student@campuspulse.local` | `Student@12345` | `/` |
+| **Super Admin** (`SUPER_ADMIN`) | `superadmin@campuspulse.local` | `SuperAdmin@123` | `/admin` |
+
+**Core 5-step end-to-end walkthrough (60–120s):**
+
+1. **Club Leader** (`clubadmin@campuspulse.local`) — open `/leader/events`, create an event and click **Submit** for admin review.
+2. **Administrator** (`admin@campuspulse.local`) — open `/admin/events`, locate the submitted event and click **Approve** (`PUBLISHED`).
+3. **Student** (`student@campuspulse.local`) — open `/events`, select the newly published event and click **Register** (`CONFIRMED`).
+4. **Club Leader** (`clubadmin@campuspulse.local`) — return to `/leader/events`, open the event's attendance view and mark Maya Gurung as **Present**.
+5. **Student** (`student@campuspulse.local`) — open `/attendance` to confirm the **Present** record appears in the student's attendance history.
 
 ## Technology stack
 
@@ -344,6 +373,7 @@ Backend (`backend/.env`):
 | `JWT_REFRESH_SECRET` | Yes | Different refresh-token secret, 32+ characters |
 | `ACCESS_TOKEN_TTL` | No | Access-token lifetime, default `15m` |
 | `REFRESH_TOKEN_TTL` | No | Refresh-token lifetime, default `7d` |
+| `COOKIE_SAME_SITE` | No | Cookie `SameSite` policy (`lax`, `strict`, `none`), default `lax` |
 | `BCRYPT_SALT_ROUNDS` | No | bcrypt cost, default `12` |
 | `CLOUDINARY_*` | No | Cloudinary cloud name, API key and secret |
 | `SMTP_*` | No | Optional email delivery settings |
@@ -354,7 +384,21 @@ Frontend (`frontend/.env.local`):
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `NEXT_PUBLIC_API_BASE_URL` | No | API base URL, default `http://localhost:5000/api/v1` |
+| `NEXT_PUBLIC_API_BASE_URL` | No | API base URL (`http://localhost:5000/api/v1` locally, or `/api/v1` when using Next.js rewrites) |
+| `BACKEND_URL` | No | Server-side origin for Next.js `/api/v1/*` and `/uploads/*` rewrites in hosted deployments |
+
+## Hosted demo deployment (Render + Vercel)
+
+1. **Backend + isolated demo PostgreSQL (Render)**:
+   - Create a Blueprint from [`render.yaml`](./render.yaml) (provisions a free `campuspulse-demo-db` PostgreSQL database and `campuspulse-demo-api` Node web service with auto-generated JWT secrets).
+   - The `preDeployCommand` (`npm run db:demo:refresh`) runs `prisma migrate deploy && prisma db seed` on every deploy, keeping upcoming demo dates fresh without wiping the database.
+   - Set `FRONTEND_URL` in Render's environment settings to your deployed Vercel URL (for example, `https://campuspulse-demo.vercel.app`).
+2. **Frontend (Vercel)**:
+   - Import the repository with **Root Directory** set to `frontend`.
+   - Set `NEXT_PUBLIC_API_BASE_URL=/api/v1` and `BACKEND_URL=https://<your-render-service>.onrender.com`.
+   - Using the built-in Next.js rewrite keeps API requests same-origin so `httpOnly` `SameSite=Lax` cookies and Next.js route middleware work reliably in fresh browser sessions.
+3. **Refreshing demo dates**:
+   - Re-run `npm run db:demo:refresh` (or `npm run db:seed`) from `backend/` at any time. The seed script is idempotent and shifts all upcoming event dates relative to the current date.
 
 ## Security notes
 
@@ -394,6 +438,5 @@ Frontend (`frontend/.env.local`):
 | 6 — administrator console | Complete |
 | 7 — student, club-leader, notification and upload workflows | Complete |
 | 8 — local testing, security review, optimization, documentation and demo prep | Complete |
-
-Phase 8 was intentionally limited to local development. No deployment, hosting
-or publishing was performed.
+| 9 — GitHub Actions CI & deployment configuration (`render.yaml`, proxy rewrites) | Complete |
+| 10 — hosted demo deployment & walkthrough video recording | Pending hosting & recording access |
